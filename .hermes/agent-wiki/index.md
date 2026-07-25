@@ -4,11 +4,11 @@
 
 ## Active state
 
-- **Active contract:** [LLM Wiki DART tracer bullet](contracts/llm-wiki-dart-tracer-bullet.md)
-- **Status:** `closed-by-approval`; DART tracer pass implemented and review-smoke validated; awaiting next tracer assignment.
-- **Baseline / rollback:** `90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800`
+- **Active contract:** [LLM Wiki Specification Remediation](contracts/llm-wiki-specification-remediation.md)
+- **Status:** `in-progress`; 독립 리뷰 2차 반영 확인 후 H1 사용자 승인 미결정 상태로 다음 단계 대기.
+- **Baseline / rollback:** `b5416423ddb061a1442bd315f3557659dc335a9f`
 - **Related paused contract:** [KIS primary price-source migration](contracts/kis-primary-price-source.md) remains `paused-for-harness-bootstrap`.
-- **Latest run:** [2026-07-25 Dart tracer-ledger E2E smoke](runs/2026-07-25-dart-tracer-ledger-smoke-e2e.md)
+- **Latest run:** [2026-07-25 LLM Wiki specification remediation review 2차](runs/2026-07-25-spec-remediation-review-pass2.md)
 
 ## Navigation
 

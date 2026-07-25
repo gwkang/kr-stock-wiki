@@ -4,19 +4,26 @@ created: 2026-07-25
 updated: 2026-07-25
 type: policy
 tags: [methodology, policy]
-sources: [https://github.com/gwkang/kr-stock-wiki/commit/bc897c9a1a8e43a285aaa21966cedd02197771e5]
-as_of: 2026-07-25T11:55:56+09:00
+sources: [https://github.com/gwkang/kr-stock-wiki/commit/8ab8b26]
+as_of: 2026-07-25T14:48:06+09:00
 confidence: high
 ---
 # LLM Wiki 기획·기술문서 독립 리뷰
 
-## 리뷰 범위와 결론
+## 리뷰 범위와 결론 (2차)
 
-- **대상 SHA:** `bc897c9a1a8e43a285aaa21966cedd02197771e5`
+- **대상 SHA:** `8ab8b26`
 - **대상 문서:** [[LLM-Wiki-Plan]], [[LLM-Wiki-Product-Spec]], [[LLM-Wiki-Technical-Design]], [[News-Source-Candidates]]
-- **검토 관점:** 제품 일관성, LLM 근거·리뷰 gate, 기술 구현 가능성, 출처 권한·공개 안전성
-- **형식 검증:** Wiki lint와 `git diff --check` 통과
-- **결론:** 문서 형식은 통과했지만, **구현·자동 공개를 시작할 기준으로는 변경이 필요하다.** Critical은 없고 High와 Medium 지적이 있다.
+- **검토 관점:** 제품 일관성, 근거 연결성, 리뷰 gate 실행 가능성, 출처 권한·공개 안전성
+- **형식 검증:** `uv run kr-stock-wiki lint --wiki wiki` + `git diff --check`
+- **결론:** 구현 전 핵심 계약은 대부분 반영되었고, Critical은 없음. 남은 High는 뉴스 publisher/route 개별 승인 상태의 `suspend/retire` 처리 운영 정책 미결정(문서화만 존재)입니다.
+
+### 남은 High / Medium
+
+- **H1(운영 미결정):** 승인 news 출처의 실무 운영(`approved/suspended/retired`, 재검토 기한, 비인가 노출 금지) 운영 규칙을 사용자 승인으로 고정해야 함.
+- **M1~M7:** Medium 항목은 구현 설계 단계에서 이벤트 merge/split, correction/takedown playbook, 재시도/성능, 독립 감사 근거 표준의 세부 구현에서 추가로 정제 필요.
+
+## 리뷰 범위와 결론 (1차)
 
 ## High — 구현 전에 해결
 
