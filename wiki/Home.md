@@ -5,7 +5,7 @@ updated: 2026-07-25
 type: summary
 tags: [market, short-term]
 sources: [https://data.krx.co.kr/, https://www.nextrade.co.kr/]
-as_of: 2026-07-25T10:58:14+09:00
+as_of: 2026-07-25T11:12:30+09:00
 confidence: medium
 ---
 # kr-stock-wiki
@@ -19,6 +19,7 @@ confidence: medium
 - [[면책사항|Disclaimer]]
 - [[문서 스키마|SCHEMA]]
 - [[LLM Wiki 구축 계획|LLM-Wiki-Plan]]
+- [[뉴스 출처 후보와 승인 기준|News-Source-Candidates]]
 - [[변경 이력|log]]
 
 > 실시간 데이터 수집기가 연결되기 전까지 게시된 예제는 모의 실행 결과이며 투자 판단에 사용할 수 없습니다.
