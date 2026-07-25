@@ -5,357 +5,353 @@ updated: 2026-07-25
 type: policy
 tags: [methodology, policy]
 sources: [https://github.com/gwkang/kr-stock-wiki, https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f]
-as_of: 2026-07-25T11:40:07+09:00
+as_of: 2026-07-25T12:26:11+09:00
 confidence: high
 ---
 # LLM Wiki 기술 설계 문서
 
-## 1. 문서 목적과 상태 표기
+> **목표 설계 — 아직 구현되지 않음.** 이 문서는 LLM Wiki subsystem의 구현 계약이다. 현재의 결정론적 `ResearchHarness`, `config/watchlist.json`, KIS/KRX/NXT/KIND workflow는 별도 기준선이며 이 문서가 즉시 바꾸지 않는다.
 
-이 문서는 LLM Wiki를 구현하기 위한 기술 기준이다.
+## 1. 현재 기준선과 목표 경계
 
-- **현재 구현**: repository `main`에 실제 존재하는 기능
-- **목표 설계**: 제품 기획에 따라 새로 구현할 기능
-- **미결정**: 사용자 승인 없이는 구현 선택을 하지 않는 항목
+| 구분 | 현재 | 목표 LLM Wiki |
+|---|---|---|
+| 분석 | 규칙 기반 후보·고정 템플릿 | 실제 source를 읽는 역할별 LLM 분석 |
+| 대상 | 기존 watchlist 경로 | KOSPI/KOSDAQ 보통주 전체; NXT는 data overlay |
+| 뉴스 | 연합뉴스 RSS collector 존재, LLM-Wiki 승인 source 아님 | publisher/route rights record가 `approved`인 source만 |
+| 공개 | `wiki/` source commit → exact-SHA GitHub Wiki sync | claim ledger·이중 review·run status를 거친 같은 publish 경로 |
+| private state | `.hermes/agent-wiki/`는 운영 문서 | raw source/trace/review record는 repository 밖 access-controlled storage |
 
-현재 시스템의 결정론적 `ResearchHarness`와 이 문서의 **LLM Wiki 하네스**는 다르다. 전자는 기존 후보·리포트 검증 코드이고, 후자는 LLM 분석·근거 감사·Wiki 변경을 운영하는 새 계층이다.
+현재 stack은 Python 3.12+, `uv`, `hatchling`, `kr-stock-wiki` CLI, pytest/coverage/Wiki lint/actionlint과 07:30·20:45 KST workflow다. 기존 KIS migration은 이 subsystem과 별도이며 계속 `paused-for-harness-bootstrap` 상태다.
 
-## 2. 현재 기술 기준선
-
-| 항목 | 현재 상태 |
-|---|---|
-| 언어·패키지 | Python 3.12 이상, 현재 GitHub Actions Python 3.13.5, `uv`와 `hatchling` |
-| CLI | `kr-stock-wiki` (`kr_stock_wiki.cli:main`) |
-| 근거 모델 | `EvidenceRecord`: source, evidence ID, canonical event ID, URL, 날짜, 수집 시각, ticker, 정정/철회 상태, metrics, raw |
-| 수집기 | OpenDART, KIS, KRX, NXT, KIND, KRX calendar·시장운영 공지, 연합뉴스 RSS |
-| 기존 분석 | 규칙 기반 후보 입력·`ResearchHarness`·고정 문장 역할 템플릿 |
-| 공개 | `wiki/`가 source of truth이며 GitHub Actions가 GitHub Wiki로 동기화 |
-| 일정 | 장전 07:30 KST, 장후 20:45 KST; 장중은 비대상 |
-| 검증 | pytest/coverage, Wiki lint, actionlint, exact-SHA GitHub Wiki 배포 |
-
-현재 `config/watchlist.json`은 기존 규칙 기반 경로의 입력이다. 목표 LLM Wiki는 고정 관심종목을 후보 범위로 사용하지 않는다. 기존 watchlist를 제거할지, 과도기 호환 입력으로 둘지는 구현 시 별도 migration으로 다룬다.
-
-## 3. 목표 아키텍처
+## 2. 목표 아키텍처
 
 ```text
-공식·승인 원본
-  └─ collector / licensed source adapter
-       └─ immutable source manifest
-            └─ LLM Wiki orchestrator
-                 ├─ research director
-                 ├─ disclosure analyst
-                 ├─ news & theme analyst
-                 ├─ market-reaction analyst
-                 ├─ company analyst
-                 ├─ risk & counter-thesis analyst
-                 ├─ evidence auditor
-                 └─ editor
-                      └─ staged Wiki diff
-                           └─ provenance / schema / link validation
-                                └─ git commit
-                                     └─ GitHub Wiki publication
+공식·publisher-approved source
+→ access/rights validator
+→ immutable source manifest
+→ event reconciliation
+→ LLM analysis roles
+→ claim ledger
+→ evidence audit + counter review
+→ staged Wiki diff
+→ provenance/schema/link/safe-output validator
+→ git commit
+→ exact-SHA GitHub Wiki publish
+→ public run status
 ```
 
-### 3.1 신뢰 경계
+### 신뢰 경계
 
-| 경계 | 입력 | 허용 동작 | 금지 동작 |
-|---|---|---|---|
-| 원본 수집 | API/RSS/공식 페이지/라이선스 feed | 형식·도메인·시각 검증, metadata 기록 | 원문 변조, 접근 제한 우회 |
-| source manifest | 검증된 source record | hash, canonical URL, access class, event 연결 | LLM이 URL·시간·본문을 발명 |
-| LLM 분석 | manifest가 가리키는 접근 허용 원문 | 해석, 비교, 질문, 반대 논지, Wiki 변경 제안 | 출처 없는 사실, 원문보다 강한 주장 |
-| 증거 감사 | agent output + manifest | 인용·독립성·시간·상충 검증 | 투자 의견 생성 |
-| Wiki 편집 | 감사 통과 output | Markdown page·link·log 생성 | 새 근거 또는 새 사실 추가 |
-| 배포 | lint 통과 Wiki diff | exact SHA publish | raw 원문·secret·내부 하네스 기록 공개 |
+| 계층 | 허용 | 금지 |
+|---|---|---|
+| source adapter | 승인 route의 metadata/허용 representation 수집·검증 | 접근 제한 우회, 원문 변조 |
+| manifest | ID·URL·시각·rights·fingerprint·lineage 보존 | LLM이 source 사실을 생성 |
+| LLM role | 승인 representation에 대한 해석·질문·claim 제안 | source보다 강한 사실, URL/시각 발명 |
+| reviewer | 같은 권한의 representation으로 claim entailment·독립성 검증 | 직접 Wiki 편집 |
+| editor | 승인 claim revision으로 staged diff 작성 | 새 사실·새 source 추가 |
+| publisher | 검증된 Wiki·Run status만 공개 | raw source, credential, prompt/trace/review record 공개 |
 
-## 4. 디렉터리와 데이터 모델
+## 3. private operational storage
 
-### 4.1 목표 디렉터리
+- repository, GitHub Wiki, public artifact에는 raw source, license-derived text, prompt trace, agent output, review record를 저장하지 않는다.
+- minimal run metadata만 **repository-external, access-controlled storage**에 단기 보관한다. 구현 계약에서 retention 값을 명시하며 기본 제안은 7일이다.
+- private record는 `run_id`, status transition, source IDs/fingerprints, model/prompt configuration digest, review IDs, publication SHA만 보관한다. 허용되지 않은 raw source body는 보관하지 않는다.
+- `.hermes/agent-wiki/`는 계약·결정·실행 요약용이다. raw source, prompt, trace, review payload 저장소가 아니다.
 
-```text
-src/kr_stock_wiki/llm_wiki/
-  models.py           # source, claim, analysis, review, wiki-change typed model
-  sources.py          # source manifest 생성·검증·deduplication
-  access.py           # publisher allowlist, rights/access classification
-  roles.py            # 역할별 agent contract와 runner interface
-  prompts.py          # versioned role prompts; source text is runtime input only
-  orchestrator.py     # 한 run의 역할 순서·실패·review queue 제어
-  reconcile.py        # 기존 Wiki 주장과 새 claim의 strengthen/contest/supersede 판정
-  writer.py            # staged Wiki Markdown 생성
-  validator.py         # provenance, claim, link, frontmatter, safe-output validation
-  health.py            # stale claim, orphan page, conflict health check
-  runlog.py            # append-only private execution log
+## 4. versioned source rights policy
 
-.hermes/llm-wiki/
-  schema.md
-  state.yaml
-  decisions/
-  source-manifest/
-  runs/
-  review-queue/
-  templates/
+`PublisherRoutePolicy`는 allowlist의 최소 단위다. 각 승인 상태는 immutable `policy_snapshot_id`로 freeze되며, display용 `policy_version`만으로 권한을 비교하지 않는다.
 
-wiki/
-  Home.md
-  Index.md
-  Log.md
-  Market/
-  Themes/
-  Events/
-  Stocks/
-  Sources/
+```yaml
+PolicySnapshot:
+  policy_snapshot_id: sha256 canonical policy record
+  policy_version: YYYY-MM-DD.N
+  publisher_id: stable-id
+  route_id: official-rss-or-api-id
+  official_domains: [example.com]
+  content_classes: [markets]
+  status: pending_review | approved | suspended | retired
+  effective_at: ISO-8601 | null
+  review_at: ISO-8601 | null
+  approver: string | null
+  rights_evidence_url: HTTPS URL | null
+  permissions:
+    retrieval: deny | approve
+    metadata_retention: deny | approve
+    fingerprint: deny | approve
+    third_party_llm_transfer: deny | approve
+    internal_analysis: deny | approve
+    public_independent_summary: deny | approve
+    quotation: deny | approve
+  retention_days: integer | null
 ```
 
-`wiki/`는 공개 결과물이다. `.hermes/llm-wiki/`에는 원본 storage reference, agent trace, 내부 review queue 등 공개하면 안 되는 운영 기록을 둔다.
+Validator rules:
 
-### 4.2 핵심 레코드
+- policy snapshots are append-only. `status=approved` and every required permission in the exact `policy_snapshot_id` are required for `analysis_evidence`.
+- `lead_only` is source discovery metadata only; it cannot enter LLM text input or public fact claims.
+- expiry/suspension creates a new snapshot; it does not mutate earlier snapshots. New analysis uses the new snapshot and can become `withheld`.
+- every SourceRecord, ClaimRevision, ClaimReview, and RunRecord stores exact source-to-policy snapshot bindings; validator compares bindings, not display version strings.
 
-모든 모델은 JSON 직렬화 가능하고 timezone-aware 시각을 사용한다.
+## 5. canonical source·event·claim contracts
+
+### 5.1 SourceRecord
 
 ```yaml
 SourceRecord:
-  source_id: publisher:article-or-filing-id
-  publisher_id: approved-publisher-id
-  source_type: dart | official-news | kis | nxt | kind | krx
-  canonical_url: https URL
-  published_at: timezone-aware | date-only | unavailable
+  source_id: stable publisher/article-or-filing ID
+  source_revision_id: stable revision ID
+  publisher_id: approved publisher
+  route_id: approved route
+  source_type: dart | approved_news | kis | nxt | kind | krx
+  canonical_url: HTTPS URL
+  published_at: timezone-aware | date-only
   updated_at: timezone-aware | null
   retrieved_at: timezone-aware
-  access_class: full_text_public | full_text_licensed | structured_official_data | partial_or_preview | metadata_only | unavailable
-  rights_status: approved | pending_review | suspended | retired
-  content_fingerprint: sha256 of permitted stored representation
-  event_id: optional canonical event identity
-  lineage: original | syndicated | summary | mirror
-
-Claim:
-  claim_id: stable ID
-  statement: one claim; fact, interpretation, calculation, or inference type
-  source_ids: non-empty list
-  status: verified | needs_review | contested | superseded | retracted
-  confidence: high | medium | low
-  valid_as_of: timezone-aware | null
-  limitations: list
-
-AgentAnalysis:
-  run_id: stable ID
-  role: enumerated role
-  source_ids: bounded input evidence
-  claims: structured Claim list
-  open_questions: list
-  counterarguments: list
-  recommendation: propose_update | hold | reject
-
-ReviewDecision:
-  review_id: stable ID
-  target_analysis_id: stable ID
-  verdict: approve | revise | reject
-  findings: source/citation/independence/overclaim/timing findings
-  reviewed_at: timezone-aware
-
-WikiChange:
-  page_path: path under wiki only
-  operation: create | update | supersede | mark_contested | no_change
-  claim_ids: non-empty list
-  source_ids: non-empty list
-  diff_reason: short text
+  access_class: structured_official_data | approved_representation
+  policy_snapshot_id: exact immutable policy snapshot ID
+  content_fingerprint: permitted-representation hash
+  lineage: original | syndicated | correction | withdrawal | mirror
+  canonical_event_id: event:<stable-id>
 ```
 
-### 4.3 검증 불변 조건
+### 5.2 Event identity and reconciliation
 
-- `SourceRecord`가 없는 `Claim`은 공개 불가
-- `metadata_only`, `partial_or_preview`, `unavailable` source는 공개 사실 주장 근거로 사용 불가
-- `published_at`과 `retrieved_at`을 혼동하지 않음
-- 같은 `event_id`의 반복 보도는 독립 근거 수를 늘리지 않음
-- editor의 `WikiChange`는 review-approved claim만 참조
-- 모든 page path는 `wiki/` 하위이고 symlink·경로 이탈을 거부
-- Wiki 공개 문서는 raw 본문, secret, 내부 trace를 포함하지 않음
+- DART origin is `dart:<receipt-number>` and creates/anchors `event:<stable-id>`.
+- news origin is `news:<publisher-id>:<article-id>` and links to an existing/new `event:<stable-id>`.
+- reconciliation persists `event_link_id`, confidence, rationale, owner, time, and source lineage.
+- merge/split never deletes previous identity. It creates a relation (`merged_into`, `split_from`, `corrects`, `withdraws`) and triggers affected-claim reverse lookup.
 
-## 5. 뉴스 source adapter
-
-### 5.1 allowlist 정책
-
-매체는 코드에 하드코딩하지 않고 versioned source policy로 관리한다.
+### 5.3 Claim and immutable ledger
 
 ```yaml
-PublisherProfile:
-  publisher_id: e.g. reuters
-  display_name: Reuters
-  official_domains: [reuters.com]
-  approved_routes: []
-  allowed_content_classes: []
-  rights_status: pending_review
-  allowed_use: none | lead_only | analysis_evidence
-  retrieval_mode: manual | licensed_api | approved_public_feed
-  review_date: null
+ClaimRevision:
+  claim_id: stable logical claim ID
+  revision_id: immutable claim revision ID
+  analysis_id: immutable analysis ID
+  run_id: stable run ID
+  statement: one typed fact | interpretation | calculation | inference
+  source_revision_ids: non-empty list
+  source_policy_bindings: exact list of {source_revision_id, policy_snapshot_id}
+  source_fingerprints: exact reviewed list
+  event_ids: non-empty list
+  lineage_independence: independent | same_event | single_source | unknown
+  status: proposed | verified | contested | superseded | retracted | held
+  valid_as_of: timezone-aware | null
+  limitations: list
+  created_at: timezone-aware
 ```
 
-승인되지 않은 route는 수집·분석 input에서 거부한다. 허용 목록은 사용자가 결정하고, publisher별 이용 권한을 확인한 뒤 `approved`로 바꾼다.
+The durable claim ledger and reverse index are private minimal metadata stores:
 
-### 5.2 원문과 저작권
+```text
+source_revision_id → claim_id/revision_id → wiki paths
+canonical_event_id → source IDs + claim revisions + wiki paths
+claim revision → reviews + publication status + replacement revision
+```
 
-- 실제 관련 본문에 적법하게 접근할 수 있을 때만 분석 근거로 사용한다.
-- Wiki에는 원문 전문, 대량 인용, 표·이미지·차트 복제, 유료벽 회피 결과를 넣지 않는다.
-- 공개 내용은 발행사명, 정확한 URL·시각·식별자, 짧은 독립 요약, LLM 해석, 상태다.
-- 정정·삭제·takedown 요청은 source ID를 기준으로 영향을 받은 Claim·Wiki page를 찾아 `superseded` 또는 `retracted` 처리한다.
+No raw source body is required in the ledger. Public pages show stable `Sources/<source-id>` links, source time, claim ID/revision, and current status.
 
-## 6. 에이전트 실행 계약
+## 6. analysis and review contracts
 
-### 6.1 공통 입력
+```yaml
+AgentAnalysis:
+  analysis_id: immutable ID
+  analysis_revision_id: immutable ID
+  run_id: stable run ID
+  role: director | disclosure | news_theme | market_reaction | company | risk
+  input_source_revision_ids: bounded list
+  input_fingerprints: bounded list
+  claim_revision_ids: list
+  model_config_digest: non-secret digest
+  prompt_version: stable version
+  created_at: timezone-aware
 
-각 agent는 전체 raw corpus가 아니라 다음을 받는다.
+ReviewerExecution:
+  reviewer_execution_id: immutable ID issued by trusted orchestrator
+  reviewer_agent_id: stable registered agent identity
+  reviewer_role: evidence_auditor | counter_reviewer
+  parent_execution_id: null | immutable ID
+  lineage_root_execution_id: immutable ID
+  model_config_digest: non-secret digest
+  prompt_version: stable version
+  execution_status: issued | completed | invalidated
+  completed_at: null | timezone-aware
+  attestation_signature: trusted orchestrator signature over immutable execution record
+  issued_at: timezone-aware
 
-- run metadata: mode, as_of, target market, source policy version
-- 제한된 `SourceRecord` 목록과 접근 허용 원문/structured data
-- 관련 기존 Wiki page의 검증된 claims
-- 역할별 질문과 출력 JSON schema
+ClaimReview:
+  review_id: immutable ID issued by trusted orchestrator
+  review_sequence: monotonic integer per claim_revision_id + review_type
+  review_status: active | superseded | invalidated
+  superseded_by_review_id: null | immutable review ID
+  review_type: evidence | counter
+  claim_id: stable ID
+  claim_revision_id: exact immutable revision
+  reviewer_execution_id: exact ReviewerExecution ID
+  reviewer_agent_id: copied from ReviewerExecution
+  reviewer_role: copied from ReviewerExecution
+  reviewer_model_config_digest: copied from ReviewerExecution
+  reviewer_prompt_version: copied from ReviewerExecution
+  source_policy_bindings: exact list of {source_revision_id, policy_snapshot_id}
+  reviewed_source_revision_ids: exact list
+  reviewed_fingerprints: exact list
+  verdict: approve | revise | reject | contested | hold
+  rationale: bounded record
+  reviewed_at: timezone-aware
+```
 
-### 6.2 역할별 출력
+### reviewer independence
 
-| 역할 | 필수 출력 | 특별 검증 |
-|---|---|---|
-| 리서치 디렉터 | 조사 우선순위, 질문, source 묶음 | source ID 없는 종목 지명 금지 |
-| 공시 분석가 | 공시 사실·정정/철회·영향 경로 | DART ID/URL 필수 |
-| 뉴스·산업 분석가 | 테마, 긍정·부정 논리, 반증 조건 | publisher·article ID·시각 필수 |
-| 시장 반응 분석가 | KIS/NXT 반응과 해석의 지지·반증 | price source/date/time 필수 |
-| 기업 분석가 | 기존 논지의 강화·약화·보류 | 기존 Claim/source 참조 필수 |
-| 리스크 분석가 | counter-thesis, risk, invalidation | 긍정 claim과 독립 근거 여부 표시 |
-| 증거 감사관 | approve/revise/reject와 finding | 직접 편집 금지 |
-| 편집자 | `WikiChange` 목록 | audit-approved Claim만 사용 |
+- `ReviewerExecution` and `ClaimReview` IDs are minted and signed by the trusted orchestrator; callers cannot self-assign them. A review is usable only when its execution has a valid attestation signature, `execution_status=completed`, and non-null `completed_at`.
+- evidence and counter reviews must resolve to distinct trusted executions, distinct registered agent identities, and unrelated execution ancestry (neither `parent_execution_id` may be an ancestor of the other).
+- each reviewer receives the authorized source representation or permitted immutable excerpt necessary to test the claim; metadata alone is insufficient.
+- `lineage_independence` is checked by the auditor. A single-source counterargument is labeled as such and never presented as independent corroboration.
+- a **current review** is exactly one `review_status=active` review for the exact claim revision, source-policy bindings, and fingerprints. Its `review_sequence` is highest among active candidates; validators reject zero or multiple active records. Policy/source/claim changes explicitly set previous reviews to `invalidated` or `superseded`.
 
-### 6.3 실행 순서
+### publication invariant
 
-1. source manifest를 생성하고 rights/access validation을 통과시킨다.
-2. 리서치 디렉터가 사건·테마 조사 브리프를 만든다.
-3. 공시·뉴스·시장·기업·리스크 agent를 병렬 실행한다.
-4. evidence auditor가 모든 claim과 source lineage를 검토한다.
-5. 반려된 output은 review queue로 보내며 Wiki에 쓰지 않는다.
-6. editor가 통과 claim으로 staged Wiki diff를 만든다.
-7. validator가 diff를 검증한다.
-8. 통과하면 Git commit, GitHub Wiki publish, runlog append 순서로 실행한다.
+A `WikiChange` is valid only when every referenced `claim_revision_id` has:
 
-## 7. Wiki Markdown contract
+1. one current evidence `approve`; and
+2. one current counter `approve` or `contested`; and
+3. evidence/counter reviews resolving to distinct trusted, completed, non-invalidated, attested executions, distinct agent identities, and unrelated execution ancestry; and
+4. exact matching source fingerprints and source-policy bindings; and
+5. no later correction, rights hold, retraction, or superseding revision.
 
-모든 LLM 생성 페이지에는 표준 frontmatter와 본문 구획이 필요하다.
+`revise`, `reject`, and `hold` block publication. Any change creates a new immutable claim revision and repeats both reviews.
+
+## 7. Wiki contract
+
+Canonical paths are case-sensitive. The existing `wiki/log.md` is the only append-only change-log path; **do not introduce `Log.md`**. `Index.md` is not created until an explicit schema migration updates inbound links.
+
+Source namespace is exactly `Sources/` (capital `S`, remaining lowercase). `source_id` is lowercase ASCII matching `[a-z0-9][a-z0-9:._-]{0,127}` and the only valid public path is `Sources/<source_id>.md`; `Source/`, `sources/`, `SOURCES/`, uppercase IDs, path separators, percent-encoding, and normalization collisions are rejected.
+
+All target LLM pages require frontmatter:
 
 ```yaml
 ---
 title: string
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-type: market | theme | event | stock | source | policy
+type: market | theme | event | stock | source | run | policy
 tags: [string]
-sources: [https URL]
+sources: [canonical HTTPS URL]
 as_of: ISO-8601 timezone-aware
-confidence: high | medium | low
-claim_status: verified | contested | needs_review | superseded
+claim_status: verified | contested | superseded | retracted | held
+policy_version: YYYY-MM-DD.N
 ---
 ```
 
-### 7.1 종목 페이지 최소 구조
+Required public claim representation:
 
 ```markdown
-# 회사명 (ticker)
-
-## 현재 논지
-## 최신 변화
-## 긍정 근거
-## 반대 근거와 위험
-## 무효화 조건
-## 관련 사건·테마
-## 출처와 검증 상태
-## 변경 이력
+- `C-<claim-id>@<revision>` — status: `verified`
+  - evidence: `Sources/<source-id>` · published: `ISO-8601`
+  - review: evidence `approved`, counter `approved|contested`
 ```
 
-### 7.2 테마 페이지 최소 구조
+`Sources/<source-id>` displays only publisher, route, canonical URL, article/filing ID, timestamps, lineage, current rights/access status, and affected public claim links. It never copies raw source text.
 
-```markdown
-# 테마명
+## 8. scheduled run and public status
 
-## 테마 정의와 범위
-## 긍정 논리
-## 부정 논리
-## 반증 조건
-## 관련 사건
-## 관련 종목
-## 출처와 검증 상태
-## 변경 이력
+A run record begins **before collection**, moves through immutable transitions, and is finalized on every success/failure path.
+
+```yaml
+RunRecord:
+  run_id: immutable UUID
+  slot_id: YYYY-MM-DD-pre-market | YYYY-MM-DD-post-market
+  attempt_id: <slot_id>:attempt-<n>
+  attempt_number: positive integer
+  retry_of_attempt_id: null | earlier attempt ID
+  scheduled_at: timezone-aware
+  started_at: timezone-aware
+  source_cutoff_at: immutable timezone-aware
+  source_policy_bindings: exact sorted list of {source_revision_id, policy_snapshot_id}
+  manifest_id: immutable ID | null
+  manifest_finalized_at: timezone-aware | null
+  state: created | collecting | manifest_finalized | analyzing | reviewing | staged | validating | committing | publishing | terminal
+  terminal_status: null | published | no-material-update | withheld | failed
+  terminal_at: null | timezone-aware
+  transition_timestamps: ordered list of {sequence, state, at}
+  coverage_watermark: expected/received source classes + latest permitted source times
+  reason_category: null | source_access | rights | review | validation | commit | wiki_publish
+  source_commit_sha: null | exact Git SHA
+  wiki_publication_sha: null | exact Git SHA
 ```
-
-모든 링크는 path-aware Wikilink이고, `sources`에는 원본 HTTPS URL만 넣는다.
-
-## 8. 스케줄러와 운영
-
-### 8.1 현재 workflow
-
-- `pre-market-report.yml`: UTC 일–목 22:30 = KST 월–금 07:30
-- `daily-report.yml`: UTC 월–금 11:45 = KST 월–금 20:45
-- 두 workflow는 공통 concurrency group으로 Wiki publish를 직렬화한다.
-- 현재 workflow는 기존 규칙 기반 input과 `config/watchlist.json`을 사용한다.
-
-### 8.2 목표 workflow
-
-목표 workflow는 기존 수집과 LLM Wiki run을 단계적으로 추가한다.
 
 ```text
-collect official/approved sources
-→ source manifest
-→ LLM Wiki run
-→ audit + staged Wiki validation
-→ commit wiki only
-→ dispatch wiki-sync with exact source SHA
+created → collecting → manifest_finalized → analyzing → reviewing
+→ staged → validating → committing → publishing → terminal
 ```
 
-원본 수집, source access, LLM analysis, audit, Wiki validation 중 하나라도 실패하면 마지막 정상 Wiki를 유지한다. 실패 원인과 공개하지 않은 이유는 private runlog에 남긴다.
+### cutoff and attempts
 
-## 9. 보안·안전
+- `slot_id` is KST date plus `pre-market` or `post-market`. The immutable cutoff is that date `07:20:00+09:00` for pre-market and `20:35:00+09:00` for post-market.
+- `effective_at` is `updated_at`, otherwise `published_at`, otherwise structured collector source-as-of. A revision is eligible only when both `effective_at` and `retrieved_at` are at or before the immutable cutoff.
+- the cutoff and exact `source_policy_bindings` are recorded when `RunRecord` is created, before collection. Manifest finalisation must bind the same source revisions/policy snapshots; it cannot move either. A retry cannot add a revision first retrieved after cutoff.
+- `Runs/<slot-id>/attempt-<n>` is the immutable public attempt page. `Runs/<slot-id>` is a slot summary that links every attempt and identifies the latest terminal attempt.
+- transitions follow the listed state order, start with `created`, and use strictly increasing `sequence` and timestamps. Only `state=terminal` may set non-null `terminal_status`/`terminal_at`; terminal attempts are immutable.
+- `attempt_id` is unique. `attempt_number=1` requires null `retry_of_attempt_id`; `attempt_number>1` must reference an immediately preceding **terminal** attempt for the same `slot_id`, same cutoff, and same source-policy bindings. At most one non-terminal attempt exists per `slot_id`; only the selected current attempt may commit/publish.
 
-- API key, token, license credential은 GitHub Secret/environment에서만 읽고 source artifact·prompt·Wiki·log에 기록하지 않는다.
-- source URL은 HTTPS와 publisher allowlist를 모두 검증한다.
-- raw source는 Markdown/YAML/파일 경로/command로 직접 보간하지 않는다.
-- LLM output은 untrusted input으로 취급한다. URL, path, frontmatter, control character, links, identifiers를 validator가 검증한다.
-- user/content prompt injection은 evidence가 아니며 agent instruction을 바꾸지 못한다.
-- 투자 권유처럼 보일 수 있는 표현, 확정적 가격 전망, 출처 없는 수치는 게시하지 않는다.
+### public outcome
 
-## 10. 테스트와 운영 검증
+- `coverage_watermark` names expected source classes, received classes, and latest permitted source times without exposing credentials or raw content.
+- late/corrected evidence becomes a new source/claim revision in the next eligible slot; correction links and affected pages are updated through the reverse index.
+- `failed`/`withheld` disclose only non-sensitive `reason_category` and source/publication SHA where available.
+- a failed attempt never overwrites the last validated analysis.
 
-### 10.1 단위·통합 테스트
+## 9. correction and takedown
 
-- publisher allowlist 밖 URL 거부
-- source access class별 claim eligibility
-- 동일 사건의 syndication/duplicate deduplication
-- timezone, future/stale timestamp 거부
-- citation 없는 claim·과장 claim·editor 자체 사실 추가 거부
-- correction/retraction이 기존 claim을 supersede
-- staged Wiki path escape/symlink/frontmatter/link 검증
-- raw source/credential leak scan
+| event | action |
+|---|---|
+| factual correction | create source revision → supersede/contest affected claim revision → re-review → update public pages |
+| withdrawal/retraction | mark source/claim `retracted`, add public status, update affected pages |
+| rights/takedown | immediate publication hold; remove/retain public summary, source metadata, private metadata according to policy; record handler/time/category; do not expose request details |
 
-### 10.2 end-to-end smoke
+The implementation contract must define responsible operator, emergency hold path, review SLA, and retention/deletion actions before enabling news sources.
 
-1. 허용된 fixture source → manifest → 역할별 output → audit → Wiki diff → lint
-2. 실제 권한 있는 source → 동일 pipeline → private artifact/runlog → GitHub Wiki page
-3. source 실패·audit reject → public Wiki unchanged 확인
-4. GitHub Wiki remote SHA가 source `wiki/` commit에서 파생됐는지 확인
+## 10. validation and tests
 
-## 11. migration 순서
+Unit/integration tests must cover:
 
-1. 기존 수집·장전/장후 운영 실패를 분리해 정상화한다.
-2. LLM Wiki models, manifest, access policy, validator를 구현한다.
-3. 한 개의 DART 또는 승인 뉴스 사건으로 end-to-end tracer bullet을 만든다.
-4. 역할별 실제 LLM execution과 evidence auditor를 연결한다.
-5. 종목·사건·테마·시장 페이지의 누적 갱신을 추가한다.
-6. 07:30·20:45 workflow를 LLM Wiki run으로 전환한다.
-7. 실제 예약 실행·GitHub Wiki 게시·health check를 확인한다.
+- deny-by-default route and permission matrix
+- source-policy expiry/suspension and run `withheld`
+- claim revision cannot publish without both matching review records
+- reviewer source fingerprint mismatch, stale review, partial revision, and same-event duplicate rejection
+- event merge/split/correction/withdrawal reverse-index propagation
+- `Sources/<source-id>` namespace/path/ID normalization and claim citation completeness; reject every alternate spelling/case
+- KST cutoff, late arrival, and public run status for every terminal outcome
+- path traversal, symlink, canonical casing, raw-content/credential/trace leak scan
+- rights takedown hold/removal behavior
 
-각 단계는 exact-SHA review와 실데이터 smoke를 통과한 뒤 다음 단계로 진행한다.
+End-to-end gates:
 
-## 12. 미결정 기술 항목
+1. fixture DART event → manifest → roles → two reviews → ledger → Event/Stock/Market/Run pages → lint
+2. source correction and rights-takedown fixtures → reverse-index update/hold
+3. actual permitted source tracer bullet → private minimal metadata only → source Wiki commit → exact GitHub Wiki SHA
+4. failure at every stage → public `Runs/<slot-id>` plus last validated research unchanged
 
-다음은 사용자 승인 후에만 선택한다.
+## 11. migration sequence
 
-- 분석 시장 범위: KOSPI/KOSDAQ, KONEX, ETF/ETN, NXT 전용 종목 포함 여부
-- 승인 뉴스 발행사와 publisher별 `allowed_use`
-- 라이선스가 필요한 원문 접근 방식
-- LLM provider/model, 1회 실행 예산, concurrency, 재시도 정책
-- 모든 새 사건의 넓은 LLM triage 후 심층 분석할 대상 수
-- raw source의 보관 위치·보존 기간·공개 가능 metadata 범위
+1. Finish the documentation/governance remediation contract and exact-SHA review.
+2. Create a separate implementation contract with provider, retention, rollback, and acceptance choices.
+3. Normalize existing KIS pre/post-market operational path independently.
+4. Implement source policy, manifest, ledger, validator, event reconciliation, and run status without LLM provider calls.
+5. Prove one DART tracer bullet with fixture data.
+6. Add actual LLM roles, evidence audit, and counter review.
+7. Add an individually rights-approved news route.
+8. Transition 07:30/20:45 only after real source smoke, review, CI, source Wiki commit, and exact GitHub Wiki publication.
 
-관련 문서: [[Home]], [[LLM-Wiki-Product-Spec]], [[LLM-Wiki-Plan]], [[News-Source-Candidates]], [[Methodology]], [[SCHEMA]], [[log]].
+## 12. remaining implementation decisions
+
+The following are intentionally not selected by this document:
+
+- concrete LLM provider/model, location of processing, budget, concurrency, retry policy
+- exact repository-external storage provider and final short retention value
+- individual publisher/route/content-class rights approvals
+- depth/budget rule after broad event triage
+- emergency takedown operator and SLA
+
+Related documents: [[Home]], [[LLM-Wiki-Product-Spec]], [[News-Source-Candidates]], [[LLM-Wiki-Document-Review]], [[LLM-Wiki-Plan]], [[Methodology]], [[SCHEMA]], [[log]].

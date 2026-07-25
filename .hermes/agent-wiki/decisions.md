@@ -12,6 +12,13 @@
 - `wiki/` is the deployed research source of truth.
 - `.hermes/agent-wiki/` is private, durable operating memory and is excluded from public reports and Wiki deployment.
 
+## 2026-07-25 — LLM Wiki operating defaults approved
+
+- **Initial market boundary:** KOSPI/KOSDAQ common shares. NXT is a market-data overlay; NXT-only instruments, KONEX, ETF, and ETN are not initial LLM-Wiki eligibility.
+- **News:** Every publisher/route is deny-by-default. An individual route needs verified rights approval before LLM processing or public analysis; candidates are not approvals.
+- **Public operations:** Each 07:30/20:45 target slot must expose a simple public status (`published`, `no-material-update`, `withheld`, or `failed`) without secrets or sensitive internals.
+- **Private records:** Keep only minimal operational metadata for a short retention period in access-controlled repository-external storage. Do not retain raw licensed source content, prompt traces, or review records in Git or public artifacts.
+
 ## 2026-07-23 — Completion is evidence, not progress narration
 
 A source migration is complete only after exact reviewed SHA, remote push, CI, credential-backed workflow reaching report generation, source Wiki commit, and exact Wiki publication are observed.

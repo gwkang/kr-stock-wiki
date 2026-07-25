@@ -5,7 +5,7 @@ updated: 2026-07-25
 type: summary
 tags: [market, short-term]
 sources: [https://data.krx.co.kr/, https://www.nextrade.co.kr/]
-as_of: 2026-07-25T11:55:56+09:00
+as_of: 2026-07-25T12:26:11+09:00
 confidence: medium
 ---
 # kr-stock-wiki

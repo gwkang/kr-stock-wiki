@@ -4,220 +4,181 @@ created: 2026-07-25
 updated: 2026-07-25
 type: policy
 tags: [methodology, policy]
-sources: [https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f, https://github.com/gwkang/kr-stock-wiki]
-as_of: 2026-07-25T11:33:42+09:00
+sources: [https://github.com/gwkang/kr-stock-wiki, https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f]
+as_of: 2026-07-25T12:26:11+09:00
 confidence: high
 ---
 # LLM Wiki 멀티에이전트 리서치 기획서
 
+> **목표 설계 — 아직 배포되지 않음.** 현재 운영은 규칙 기반 후보·고정 watchlist·고정 템플릿 경로다. 이 문서는 LLM 기반 공시·뉴스·시장 분석과 누적 Wiki 운영의 목표 계약이며, 구현·실데이터 smoke·독립 리뷰를 통과하기 전에는 운영 기능으로 주장하지 않는다.
+
 ## 1. 한 줄 정의
 
-공시·신뢰 뉴스·시장 데이터를 여러 전문 LLM 에이전트가 읽고 토론·반박·검토하여, 시간이 갈수록 종목·사건·테마의 맥락이 축적되는 한국 주식 리서치 Wiki를 만든다.
+공시·승인 뉴스·시장 데이터를 여러 전문 LLM 에이전트가 읽고, claim별 증거 감사와 반대 논지 리뷰를 거쳐, 시간이 갈수록 종목·사건·테마 맥락이 축적되는 한국 주식 리서치 Wiki를 만든다.
 
-## 2. 해결하려는 문제
+## 2. 범위와 비범위
 
-단순 스크리너는 가격·거래량 규칙으로 종목을 나열할 수 있지만 다음을 잘하지 못한다.
+### 승인된 초기 범위
 
-- 공시와 뉴스가 실제로 어떤 사건인지 해석
-- 여러 기사와 공시가 같은 사건을 반복하는지 구분
-- 산업·정책·글로벌 경제 이슈에서 한국 시장의 유망 테마를 발견
-- 긍정 논리와 반대 논리, 이미 가격에 반영됐을 가능성을 함께 평가
-- 새 근거가 들어올 때 과거 판단을 수정하고 이유를 남김
+- **대상 기업:** KOSPI·KOSDAQ 보통주 전체. 고정 관심종목은 두지 않는다.
+- **NXT:** 대상 기업의 프리·메인·애프터 세션 시장 반응을 확인하는 data overlay다. NXT 전용 종목을 새 분석 대상으로 추가하지 않는다.
+- **근거:** OpenDART, KIS, NXT, KIND, KRX calendar/시장운영 공지와, publisher·route별 권한 승인을 받은 뉴스만 사용한다.
+- **공개 시점:** 평일 07:30 KST 장전, 20:45 KST 장후. 장중 리포트는 운영하지 않는다.
 
-이 제품의 목표는 위 판단을 LLM이 수행하고, 결과를 일회성 채팅이 아니라 누적 Wiki로 남기는 것이다.
+### 비범위
 
-## 3. 사용자 경험
+- KONEX, ETF, ETN, NXT 전용 종목의 자동 분석
+- 승인되지 않은 RSS·검색 미리보기·소셜 재게시·유료벽 우회 자료의 LLM 처리 또는 공개 분석
+- 원문 전문·대량 인용·원본 표/이미지 복제
+- 확정적 가격 전망 또는 투자 권유
 
-사용자는 GitHub Wiki에서 언제든 다음을 확인한다.
+## 3. 해결하려는 문제
 
-1. **오늘의 장전·장후 시장 페이지**: 새 사건, 중요 테마, 조사할 종목, 긍정·부정 근거
-2. **테마 페이지**: 예를 들어 정책·산업·수급 테마의 논지, 관련 사건·종목, 반증 조건
-3. **사건 페이지**: DART 공시나 뉴스 사건의 사실, 출처, 영향 가설, 후속 확인
-4. **종목 페이지**: 누적 논지, 최신 변화, 반대 의견, 위험, 무효화 조건
-5. **변경 이력**: 어떤 새 근거가 어떤 판단과 Wiki 페이지를 바꿨는지
-6. **출처 정책**: 허용 뉴스 매체, 근거 사용 기준, 검토 규칙
+단순 스크리너는 가격·거래량 규칙으로 종목을 나열하지만, 공시·뉴스가 같은 사건인지, 산업·정책 변화가 어떤 한국 기업과 연결되는지, 반대 근거와 선반영 가능성이 무엇인지, 새 근거가 기존 판단을 어떻게 바꾸는지는 누적해 다루기 어렵다.
 
-사용자는 원문을 다시 찾기 위해 별도 검색할 필요 없이 Wiki의 정확한 링크를 따라 원문을 확인할 수 있다. Wiki는 원문을 복제하지 않는다.
+제품은 이 판단을 일회성 채팅이 아닌, 출처와 수정 이력이 남는 Wiki로 만든다.
 
-## 4. 제품 원칙
+## 4. 사용자 경험
 
-- 고정 관심종목을 두지 않는다. LLM은 공시·뉴스·시장 근거에서 분석 대상을 발굴한다.
-- DART 공시와 신뢰 뉴스는 모두 후보 발굴과 분석의 핵심 근거다.
-- 미국·국내 경제 뉴스에서 유망 테마를 찾고, 테마별 긍정·부정 논리와 반증 조건을 함께 기록한다.
-- 시세·거래 데이터는 사건 해석이 실제 시장 반응과 맞는지 확인하는 근거다.
-- KIND·시장운영 공지는 거래 위험·운영 예외를 확인하는 veto 근거다.
-- 모든 공개 분석에는 정확한 출처 URL·발행 시각·근거 상태가 있어야 한다.
-- 원문 해석은 반드시 별도 증거 감사와 반대 논지 검토를 거친다.
-- 검증을 통과한 결과는 07:30 장전과 20:45 장후에 GitHub Wiki로 자동 공개한다.
-- 장중 리포트는 운영하지 않는다.
+사용자는 GitHub Wiki에서 다음을 확인한다.
 
-## 5. 정보 구조
+1. **Market 페이지:** 장전·장후의 기준 시각, source cutoff, coverage watermark, 새 사건·테마·종목, 공개 상태
+2. **Theme 페이지:** 테마 정의, 긍정·부정 논리, 반증 조건, 관련 사건·종목
+3. **Event 페이지:** 사건 사실, source·claim 연결, 정정/철회 상태, 영향 가설, 후속 확인
+4. **Stock 페이지:** 누적 논지, 최신 변화, 시장 반응, 반대 근거, 위험, 무효화 조건
+5. **Source 페이지:** 공개 가능한 발행사·URL·발행 시각·접근/권한 상태와 영향 claim
+6. **Run status:** 모든 예약 slot의 `published`, `no-material-update`, `withheld`, `failed` 상태
+7. **변경 이력:** claim이 강화·반박·정정·비공개 처리된 이유와 링크
 
-### 5.1 원본 근거 층
+Wiki는 원문을 복제하지 않는다. 독자는 각 claim의 stable source reference와 원문 URL을 따라 사실을 확인한다.
 
-원본 근거는 변형하지 않는 사실 층이다.
+## 5. 제품 원칙
 
-| 근거 | 역할 | 보존할 정보 |
-|---|---|---|
-| OpenDART | 기업 공시·정정·철회·접수 정보 | 공식 URL, 접수번호, 공시일, 회사·종목 식별자, 정정/철회 상태 |
-| 승인 뉴스 매체 | 경제·산업·정책·기업 사건 | 발행사, 원문 URL, 기사 ID, 기자, 섹션, 발행/수정/수집 시각, 접근 상태 |
-| KIS | 가격·거래량·거래대금 등 시장 반응 | 기준일, 종목, 원천 식별자, 수집 시각 |
-| NXT | 세션별 거래와 지연 시세 | 기준일, 세션, 종목, 원천 시각 |
-| KIND | 관리·거래정지·투자경고 등 위험 | 기준일, 종목, 공식 상태 URL |
-| KRX 시장운영 공지·calendar | 휴장·거래시간 예외·예정 거래일 | 공지/캘린더 식별자, 적용일, 확인 시각 |
+- 뉴스 후보 목록은 허용 목록이 아니다. **권한 미확인 publisher·route는 deny-by-default**다.
+- DART 공시와 승인 뉴스는 모두 후보 발굴의 핵심 근거다. 어느 하나를 참고용으로 축소하지 않는다.
+- LLM은 사건·테마·종목을 발굴하되, 발견 자체를 긍정 판단으로 표현하지 않는다.
+- 모든 공개 claim에는 source ID, 원문 URL, 발행/수집 시각, claim 상태, review 결과가 있어야 한다.
+- 증거 감사와 반대 논지 리뷰는 별도 role·별도 review record로 수행되며, 둘 중 하나라도 반려하면 공개하지 않는다.
+- 동일 사건의 syndication·반복 보도는 독립 근거 수를 늘리지 않는다.
+- 새 근거가 기존 판단을 약화·반박·정정하면 기존 페이지를 함께 갱신한다.
+- 원문 전문, 비밀값, private run record, prompt trace는 공개하지 않는다.
 
-원본 전문의 저장·처리·공개 범위는 각 발행사의 이용 권한에 따른다. Wiki에는 원문을 대체하는 전문이나 대량 인용을 올리지 않는다.
+## 6. 정보 구조와 공개 계약
 
-### 5.2 LLM Wiki 층
-
-LLM이 새 근거를 읽은 뒤 아래 페이지를 새로 만들거나 갱신한다.
-
-| 페이지 | 반드시 포함할 내용 |
+| 페이지 | 반드시 표시할 내용 |
 |---|---|
-| `Market/<date>-pre-market` | 전일 이후 주요 사건, 오늘 확인할 테마·종목, 장전 한계, 출처 |
-| `Market/<date>-post-market` | 당일 사건과 시장 반응, 기존 가설의 강화/약화, 다음 확인 항목 |
-| `Themes/<theme>` | 테마 정의, 긍정 논리, 부정 논리, 반증 조건, 관련 사건·종목 |
-| `Events/<event-id>` | 사건 사실, 원문 출처, 관련 종목, LLM 해석, 상충 근거, 상태 |
-| `Stocks/<ticker>` | 누적 논지, 최신 사건, 시장 반응, 반대 논지, 위험, 무효화 조건 |
-| `Sources/<source-id>` | 공개 가능한 출처 메타데이터와 Wiki에 미친 영향 |
-| `Index`와 `Log` | 전체 탐색 경로와 append-only 변경 이력 |
+| `Market/<date>-pre-market` | KST run time, source cutoff, coverage watermark, 전일 이후 사건, 오늘의 관찰 조건, status |
+| `Market/<date>-post-market` | KST run time, source cutoff, coverage watermark, 당일 시장 반응, 가설 강화/약화, status |
+| `Themes/<theme>` | 테마 정의, claim별 긍정/부정 논리, 반증 조건, 관련 events/stocks |
+| `Events/<event-id>` | canonical event ID, 사실 claim, source links, 정정/철회/병합 상태 |
+| `Stocks/<ticker>` | claim별 누적 논지, 최신 event, 시장 반응, 반대 논지, 위험, 무효화 조건 |
+| `Sources/<source-id>` | publisher, canonical URL, published/updated/retrieved time, access/rights status, 연결 claim |
+| `Runs/<slot-id>` | slot summary와 immutable attempt page 링크 |
+| `Runs/<slot-id>/attempt-<n>` | stable run/attempt ID, scheduled/run/cutoff time, coverage watermark, terminal outcome, non-sensitive reason, source commit/publication SHA, retry relation |
+| `log.md` | append-only 공개 변경 이력; 이 파일명이 canonical이고 `Log.md`를 만들지 않는다 |
 
-### 5.3 프로젝트 전용 하네스 층
+### claim 표시 규칙
 
-하네스는 LLM의 분석 과정이 근거·검토·변경 이력 없이 Wiki를 바꾸지 못하게 하는 운영 체계다.
-
-하네스는 각 실행마다 다음을 기록한다.
-
-- 실행 기준 시각과 수집한 원본 근거 목록
-- 각 근거의 발행사·URL·식별자·접근 상태·digest
-- 에이전트별 입력, 산출물, 인용 근거, 미해결 의문
-- 증거 감사와 반대 논지 검토 결과
-- 생성·수정·보류된 Wiki 페이지와 이유
-- 공개된 Git SHA와 GitHub Wiki 게시 SHA
-
-## 6. 전문 LLM 에이전트 설계
-
-에이전트는 같은 요약을 반복하는 역할극이 아니다. 각 역할은 서로 다른 질문·입력·산출물·금지사항을 가진다.
-
-| 에이전트 | 핵심 질문 | 산출물 | 하지 않는 일 |
-|---|---|---|---|
-| 리서치 디렉터 | 새 근거에서 무엇을 먼저 조사해야 하는가? | 조사 브리프, 사건·테마 우선순위, 미해결 질문 | 근거 없는 종목 결론 |
-| 공시 분석가 | 공시가 말하는 사실은 무엇이며 무엇이 바뀌었는가? | 공시 사실 카드, 중요도, 관련 종목, 확인 질문 | 공시 밖의 사실 추정 |
-| 뉴스·산업 분석가 | 뉴스가 보여주는 사건·테마·산업 영향은 무엇인가? | 테마 논지, 긍정·부정 요인, 관련 사건·종목, 불확실성 | 기사 한 건을 확정 사실로 확대 |
-| 시장 반응 분석가 | 시장은 이 사건을 어떻게 반영했고, 선반영 가능성은 있는가? | 가격·거래 반응, 가설 지지/반증, 관찰 조건 | 가격 움직임 원인 단정 |
-| 기업 분석가 | 새 사건이 해당 기업의 기존 논지를 강화·약화하는가? | 종목 논지 변경, 추가 확인 사항 | 근거 없는 재무 수치 생성 |
-| 반대 논지·리스크 분석가 | 가장 강한 반대 해석과 무효화 조건은 무엇인가? | bear case, 리스크, 무효화 조건 | 낙관 논리 재진술 |
-| 증거 감사관 | 인용·시각·출처·독립성·상충 상태가 정확한가? | 통과/반려, 수정 요구, 누락 근거 | 투자 의견 작성 |
-| 편집자 | 무엇을 Wiki에 남기고 어떤 연결을 갱신해야 하는가? | Wiki 변경안, cross-link, 변경 이력 | 새 사실·새 인용을 임의 추가 |
-
-## 7. 분석 흐름
+공개 문서의 핵심 claim은 다음을 함께 표시한다.
 
 ```text
-원본 근거 수집
-→ 원본 식별·접근 권한·시각 검증
-→ 리서치 디렉터 조사 브리프
-→ 공시·뉴스·시장·기업·리스크 에이전트 분석
-→ 증거 감사관의 인용·상충·중복 검토
-→ 편집자의 Wiki 변경안
-→ Wiki lint와 변경 이력 기록
-→ Git commit · GitHub Wiki 자동 공개
+Claim: C-… / 상태: verified | contested | superseded | retracted
+근거: Sources/<source-id> (발행 시각)
+검토: evidence-approved + counter-review-approved
 ```
 
-### 7.1 테마 발굴
+URL 목록만으로 claim과 근거의 관계를 대체하지 않는다.
 
-뉴스·공시 분석 에이전트는 개별 종목만 찾지 않는다.
+## 7. 전문 LLM 에이전트와 두 단계 review
 
-1. 미국·국내 경제 뉴스에서 반복되는 사건·정책·산업 변화를 찾는다.
-2. 같은 사건의 반복 보도와 서로 독립된 새 근거를 구분한다.
-3. 테마를 설명하는 긍정 논리와 부정 논리를 각각 작성한다.
-4. 테마가 틀렸다고 판단할 반증 조건을 명시한다.
-5. 한국 상장 기업·DART 공시·KIS/NXT 반응과의 연결은 근거가 있을 때만 기록한다.
+| 역할 | 책임 | 공개 gate 권한 |
+|---|---|---|
+| 리서치 디렉터 | 조사 우선순위·질문·source 묶음 | 없음 |
+| 공시 분석가 | 공시 사실·정정/철회·영향 경로 | 없음 |
+| 뉴스·산업 분석가 | 뉴스·정책·산업 테마와 불확실성 | 없음 |
+| 시장 반응 분석가 | KIS/NXT 반응과 가설 지지·반증 | 없음 |
+| 기업 분석가 | 기존 종목 논지 강화·약화·보류 | 없음 |
+| 반대 논지 리뷰어 | 가장 강한 반대 해석·반증 조건·source independence 검토 | claim별 counter verdict |
+| 증거 감사관 | source entailment·시각·인용·lineage·상충 검토 | claim별 evidence verdict |
+| 편집자 | 승인 claim만 Wiki 변경안으로 구성 | 없음 |
 
-### 7.2 종목 발굴과 평가
+### 필수 공개 gate
 
-종목은 고정 watchlist가 아니라 근거에서 발견한다. 다만 발견은 곧 긍정 판단이 아니다.
+1. 각 claim은 정확한 source representation과 source fingerprint를 참조한다.
+2. 증거 감사관은 claim별 `approve`, `revise`, `reject`를 기록한다.
+3. 반대 논지 리뷰어는 독립된 역할 입력·prompt run에서 claim별 `approve`, `contested`, `hold`, `reject`를 기록한다.
+4. `approve`된 evidence review와 `approve` 또는 명시적 `contested` counter review가 **같은 claim revision**을 가리킬 때만 공개 가능하다.
+5. `hold`, `revise`, `reject`는 Wiki 변경을 차단한다. 수정 claim은 새 revision으로 재검토한다.
 
-- 사건 또는 테마에서 관련 기업을 찾는다.
-- 공시·뉴스·시장 반응이 같은 사건을 반복하는지 구분한다.
-- 긍정 논리, 부정 논리, 선반영·유동성·규제·거래 위험을 함께 검토한다.
-- 근거가 약하면 `추가 조사`, 상충하면 `논쟁 중`, 위험이 크면 `보류` 상태로 남긴다.
-- 충분한 근거가 없는 종목을 개수 채우기 위해 Wiki에 올리지 않는다.
+## 8. 사건·테마·종목 분석 흐름
 
-## 8. 뉴스 출처 운영
+```text
+공식/승인 source 수집
+→ source manifest 및 권한·시각 검증
+→ canonical event identity·중복/lineage 판정
+→ 역할별 분석
+→ evidence audit + counter review
+→ claim ledger·reverse index 갱신
+→ staged Wiki diff
+→ schema/provenance/link/safe-output validation
+→ Git commit → exact-SHA GitHub Wiki publish
+```
 
-뉴스 매체는 [뉴스 출처 후보와 승인 기준](https://github.com/gwkang/kr-stock-wiki/wiki/News-Source-Candidates)에 따라 승인한다.
+### 사건 identity
 
-매체별로 다음을 먼저 확인한다.
+- DART 원본 사건은 `dart:<receipt-number>`가 canonical identity다.
+- news source 자체는 `news:<publisher-id>:<article-id>`다.
+- 여러 source가 같은 실세계 사건을 보도하면 event owner가 하나의 `event:<stable-id>`에 연결하고, source lineage를 기록한다.
+- DART 정정/철회·뉴스 정정은 기존 event와 claim을 `superseded`, `retracted`, `contested` 중 적절한 상태로 바꾸고, 연결된 Theme/Stock/Market 페이지를 갱신한다.
+- event merge/split은 history를 삭제하지 않고 이전 ID·사유·시각을 남긴다.
 
-- 공식 발행사와 도메인
-- 실제 본문 접근 권한과 허용된 수집 경로
-- AI 분석·저장·요약·공개에 관한 이용 권한
-- 정확한 URL, 기사 ID, 기자, 섹션, 발행/수정/수집 시각
-- 정정·삭제 요청 처리 방식
+## 9. 뉴스 권한·저작권 원칙
 
-허용 목록에 없는 매체, 검색 미리보기, 소셜 재게시, 접근 제한 우회 자료는 공개 분석 근거로 사용하지 않는다.
+- [뉴스 출처 후보와 승인 기준](https://github.com/gwkang/kr-stock-wiki/wiki/News-Source-Candidates)의 `approved` publisher·route·content class만 LLM input으로 허용한다.
+- 공개 전문 여부는 처리 권한이 아니다. retrieval, short-term metadata retention, fingerprinting, third-party LLM transfer, internal analysis, public summary를 각각 승인해야 한다.
+- `lead_only` source는 조사 단서일 뿐 공개 사실 claim의 근거가 될 수 없다.
+- raw licensed content와 prompt trace는 Git·public artifact에 저장하지 않는다.
+- 사실 정정과 rights takedown은 구분한다. takedown이면 즉시 publication hold를 걸고 공개 summary·source metadata·private metadata를 권한 정책에 따라 제거/보존한다.
 
-## 9. 공개 전 품질 기준
+## 10. 실행 시간·cutoff·공개 상태
 
-공개 Wiki 변경은 다음을 모두 통과해야 한다.
-
-1. **출처 정확성**: URL, 발행사, 시각, 기사/공시 식별자가 확인됨
-2. **본문 기반성**: 제목·미리보기만으로 사실을 만들지 않음
-3. **해석 검토**: LLM 해석이 원문 근거보다 강하지 않음
-4. **독립성**: 같은 사건의 반복 보도를 여러 독립 근거로 세지 않음
-5. **균형성**: 긍정 논리, 반대 논리, 무효화 조건을 함께 기록
-6. **누적성**: 기존 종목·사건·테마 페이지와 연결하고, 충돌 시 상태를 표시
-7. **공개 안전성**: 원문 전문·비밀값·비공개 하네스 기록을 공개하지 않음
-8. **형식 검증**: 링크, frontmatter, 출처 메타데이터, 변경 이력 검사 통과
-
-## 10. 실행 시간과 결과
-
-| 시점 | 목적 | 사용할 근거 | 결과 |
+| slot | 목적 | immutable eligibility cutoff | late evidence |
 |---|---|---|---|
-| 평일 07:30 KST | 장전 리서치 | 직전 거래일 시장 근거, 당일 공개 공시·뉴스, 위험·운영 공지 | 장전 시장/테마/사건/종목 Wiki 갱신 |
-| 평일 20:45 KST | 장후 리서치 | 당일 시장 반응, 공시·뉴스, 위험·운영 공지 | 장후 평가, 기존 가설 수정, 다음 확인 과제 |
+| 평일 07:30 KST | 장전 리서치 | 해당 KST 날짜 `07:20:00+09:00` | cutoff 뒤 원본·정정은 다음 적합 slot에서 새 event/claim revision으로 처리 |
+| 평일 20:45 KST | 장후 리서치 | 해당 KST 날짜 `20:35:00+09:00` | 동일 |
 
-장전 리포트는 당일 거래가 이미 발생했거나 정상 개장이 확인됐다고 주장하지 않는다.
+`effective_at`은 `updated_at`이 있으면 그것, 없으면 `published_at`, structured official data면 collector의 source-as-of다. source revision은 `effective_at <= cutoff` **및** `retrieved_at <= cutoff`일 때만 eligible이다. cutoff는 run 시작 전에 `RunRecord`에 기록하며 manifest finalisation·재시도·운영자 판단으로 바뀌지 않는다. 재시도도 같은 slot cutoff와 같은 policy version을 사용하고, cutoff 뒤 처음 관측된 source를 추가할 수 없다.
 
-## 11. 현재 기준선에서 먼저 해결할 운영 과제
+모든 `Runs/<slot-id>/attempt-<n>`는 다음 네 상태 중 하나를 공개한다.
 
-LLM Wiki 구축과 별개로, 실제 자동 운영의 근거 층을 정상화해야 한다.
+- `published`: 모든 gate 통과 후 새/갱신 Wiki가 게시됨
+- `no-material-update`: 수집·검토는 성공했으나 공개할 중요 변경이 없음
+- `withheld`: source coverage·권한·review 기준을 충족하지 못해 새 분석을 공개하지 않음
+- `failed`: 수집·검증·commit·Wiki publish 중 실패. 비밀값·내부 stack trace는 공개하지 않음
 
-1. 장후 리포트의 시세 원천을 KIS 주 시세 정책과 일치시킨다. 현재 최근 예약 장후 실행은 KRX 시세 수집 단계에서 실패했다.
-2. 장전 KIS 경로가 실제 예약 실행에서 원본 수집·분석·Wiki 게시까지 성공하는지 확인한다.
-3. DART 공시, 승인된 뉴스, KRX/KIND 시장운영 공지를 LLM Wiki 입력으로 연결한다.
-4. 이전의 고정 템플릿 역할을 실제 LLM 에이전트 분석으로 대체한다.
+`Runs/<slot-id>`는 attempt history를 보존하고 최신 terminal attempt를 가리킨다. 마지막 정상 분석은 삭제하지 않으며, 새 run status에서 최신성·실패 여부를 분명히 표시한다.
 
-## 12. 사용자 확인이 필요한 항목
+## 11. 현재 기준선과 선행 과제
 
-다음은 제품 범위를 바꾸므로 사용자 확인 후 확정한다.
+### 현재
 
-1. **시장 범위**: KOSPI·KOSDAQ만인지, KONEX·ETF·ETN·NXT 전용 종목까지 포함할지
-2. **분석 깊이**: 모든 새 사건을 LLM이 넓게 읽고 중요한 사건·종목만 다중 에이전트가 깊게 분석할지, 모든 대상에 매일 깊은 분석을 수행할지
-3. **뉴스 허용 목록**: 각 미국·국내 매체를 사실·분석 근거, 조사 단서, 보류 중 무엇으로 승인할지
-4. **권한 확보 방식**: 라이선스가 필요한 매체는 계약/공식 API를 사용할지, 권한이 명확한 자료만 먼저 운영할지
+- 기존 장전/장후 workflow, KIS·KRX·NXT·KIND·calendar 수집, 규칙 기반 후보와 Wiki publish가 존재한다.
+- 최근 장후 예약 run은 KRX 시세 수집에서 실패했다. 장후 시세 원천은 KIS 정책과 일치시켜야 한다.
+- 연합뉴스 RSS collector가 존재하지만, 이는 **승인된 LLM Wiki news input이 아니다**. source policy 승인 전에는 LLM 분석/공개에 쓰지 않는다.
 
-## 13. 단계별 완료 기준
+### 구축 전 선행 과제
 
-### 1단계 — 하네스와 Wiki 규칙
+1. 장후 KIS 시세 경로와 장전 KIS 실제 예약 run을 정상화·smoke한다.
+2. 이 기획서의 claim ledger, 이중 review gate, source policy, public run status를 구현 계약으로 확정한다.
+3. DART 한 건으로 end-to-end tracer bullet을 검증한다.
+4. 권한이 승인된 뉴스 source를 추가한 뒤에만 뉴스 기반 테마 발굴을 켠다.
 
-- 원본 근거 manifest, 역할별 분석 계약, 증거 감사, 변경 이력, Wiki schema가 동작
-- 하나의 공시·뉴스 사건이 사건·테마·종목·index·log를 갱신하는 end-to-end 검증 성공
+## 12. 완료 기준
 
-### 2단계 — 실제 LLM 분석
+- 한 DART event가 manifest → claim별 이중 review → Event/Stock/Market/`log.md` 갱신까지 통과한다.
+- 모든 공개 claim은 Source page와 exact source metadata를 역추적할 수 있다.
+- 정정·철회·takedown fixture가 관련 claim과 Wiki를 올바르게 갱신/hold한다.
+- 매 07:30·20:45 target slot의 public run status를 확인할 수 있다.
+- exact reviewed SHA가 CI, credential-backed workflow, source Wiki commit, GitHub Wiki publication까지 성공한다.
 
-- 각 전문 에이전트가 실제 근거를 읽어 고유한 분석을 작성
-- 증거 감사관이 인용 오류·중복·상충을 반려
-- 편집자가 검증된 결과만 Wiki에 반영
-
-### 3단계 — 자동 운영
-
-- 07:30·20:45 실제 실행이 source 수집, LLM 분석, 리뷰, `wiki/` commit, GitHub Wiki 게시까지 성공
-- 사용자에게 공개된 Wiki 링크와 exact commit SHA가 남음
-
-### 4단계 — 누적 품질 관리
-
-- 새 근거가 기존 논지를 강화·약화·반박할 때 Wiki가 연결된 페이지를 함께 갱신
-- 오래된 주장, 깨진 링크, orphan page, 미해결 충돌을 정기 점검
-
-관련 문서: [[Home]], [[LLM-Wiki-Plan]], [[News-Source-Candidates]], [[Methodology]], [[SCHEMA]], [[log]].
+관련 문서: [[Home]], [[LLM-Wiki-Technical-Design]], [[LLM-Wiki-Plan]], [[News-Source-Candidates]], [[LLM-Wiki-Document-Review]], [[Methodology]], [[SCHEMA]], [[log]].

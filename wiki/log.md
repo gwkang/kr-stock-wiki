@@ -1,14 +1,22 @@
 ---
 title: 변경 이력
 created: 2026-07-18
-updated: 2026-07-18
+updated: 2026-07-25
 type: log
 tags: [methodology]
 sources: [https://github.com/gwkang/kr-stock-wiki]
-as_of: 2026-07-18T20:30:00+09:00
+as_of: 2026-07-25T12:26:11+09:00
 confidence: high
 ---
 # 변경 이력
+
+## 2026-07-25 — LLM Wiki 기획·기술문서 개선안 반영
+
+- 초기 대상은 KOSPI·KOSDAQ 보통주로 고정하고, NXT는 시장 반응 overlay로 정의
+- 뉴스는 publisher·route별 rights approval 전까지 deny-by-default로 명시
+- claim별 evidence/counter review gate, source·claim reverse tracing, event 정정 전파, simple public run status를 계약에 추가
+- raw source·prompt trace·review payload는 Git/public artifact가 아닌 repository-external private storage에 단기 보관하도록 경계 설정
+- [[LLM-Wiki-Plan]], [[LLM-Wiki-Product-Spec]], [[LLM-Wiki-Technical-Design]], [[News-Source-Candidates]] 갱신
 
 ## 2026-07-25 — LLM Wiki 기획·기술문서 독립 리뷰 공개
 
