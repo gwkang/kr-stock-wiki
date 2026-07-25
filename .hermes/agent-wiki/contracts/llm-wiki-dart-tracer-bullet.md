@@ -35,4 +35,4 @@ Baseline / rollback SHA: 90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800
 4. Focused tests, the project full test suite, Wiki lint, and diff check pass.
 5. A stable commit is independently reviewed at its exact SHA before push.
 
-Current next action: complete this tracer pass; await user direction for next tracer or closeout.
+Current next action: tracer pass is complete and approved; await user direction for next tracer bullet or closeout.
