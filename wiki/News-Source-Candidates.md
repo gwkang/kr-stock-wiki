@@ -5,7 +5,7 @@ updated: 2026-07-25
 type: policy
 tags: [methodology, policy]
 sources: [https://www.yna.co.kr/rss/index, https://www.hankyung.com/feed/economy, https://www.mk.co.kr/rss, https://www.sedaily.com/rss, https://www.ft.com/rss/home/international, https://developer.ap.org/, https://reutersagency.com/content-delivery-platforms/reuters-connect/]
-as_of: 2026-07-25T12:26:11+09:00
+as_of: 2026-07-25T15:22:58+09:00
 confidence: high
 ---
 # 뉴스 출처 후보와 승인 기준
@@ -82,7 +82,11 @@ retention_days: integer | null
 - **rights takedown:** 즉시 publication hold → 공개 summary/metadata·private metadata를 approval record의 범위에 따라 제거 또는 보존 → 처리 이력과 담당자 기록
 - raw licensed content와 prompt trace는 Git이나 public artifact에 저장하지 않는다.
 
-## 6. 현재 사용자 승인
+## 6. H1 임시 잠금(현재 상태)
+
+- **현재 승인된 source/route:** 0개. 임시 운영 상태에서는 모든 후보가 `pending_review`이며 `approved`는 없다.
+- 따라서 현재 구현·공개 파이프라인에서는 `analysis_evidence`/`public_independent_summary`/`third_party_llm_transfer` 모두 `deny`로 간주한다.
+- 권한 근거 URL이 제출되면 개별 publisher-route 항목만 **해당 항목만** `approved`로 전환한다.
 
 - 매체별 권한을 확인한 뒤에만 연결한다.
 - 실패·보류는 public run status에 간단히 표시한다.

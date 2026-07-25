@@ -53,4 +53,4 @@ revised product spec + revised technical design + revised source policy
 
 ## Next action
 
-2차 독립 리뷰 반영 후, 뉴스 publisher/route 운영 정책(H1)에 대한 사용자 최종 승인 고정이 남았습니다. 승인 후 즉시 구현 계약(이행 인프라, provider/retention/Rollout)으로 넘어갑니다.
+2차 독립 리뷰 반영 후 `News-Source-Candidates` 기준 H1은 `approved`가 0개인 임시 잠금 상태입니다(모든 publisher/route는 deny-by-default). 사용자 권한 근거 URL이 제출되어 개별 route 승인 시 즉시 구현 계약(이행 인프라, provider/retention/Rollout)으로 넘어갑니다.
