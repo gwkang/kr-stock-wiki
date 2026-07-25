@@ -10,6 +10,13 @@ confidence: high
 ---
 # 변경 이력
 
+## 2026-07-25 — LLM Wiki 기술 설계 문서 공개
+
+- 현재 구현 기준선과 목표 LLM Wiki 아키텍처를 분리해 기록
+- source manifest, 에이전트 계약, evidence audit, Wiki contract, 보안·테스트·migration 기준을 정의
+- 사용자 승인 전 선택하지 않을 기술 항목을 명시
+- [[LLM-Wiki-Technical-Design]]에서 전체 기술 설계를 확인
+
 ## 2026-07-25 — LLM Wiki 멀티에이전트 리서치 기획서 공개
 
 - 제품 목표, 사용자 경험, 원본 근거·Wiki·하네스 구조를 구체화
