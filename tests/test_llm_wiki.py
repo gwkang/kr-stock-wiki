@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from json import dumps
 import pytest
 
 from kr_stock_wiki.evidence import EvidenceRecord, EvidenceSource, VerificationStatus
@@ -112,18 +114,66 @@ def test_claim_ledger_roundtrips_jsonl_payload():
     assert not hasattr(loaded.records[0].manifest, "raw")
 
 
-def test_claim_ledger_rejects_manifest_binding_mismatch():
+
+def test_claim_ledger_append_only_jsonl_sink_smoke(tmp_path: Path) -> None:
     policy = PolicySnapshot.approved(source=EvidenceSource.DART, route_id="dart-api")
     manifest = SourceManifestEntry.from_evidence(_dart_evidence(), policy)
-    bad_candidate = ClaimCandidate(
-        statement="일부 부정확한 주장",
-        source_policy_bindings=(("other-revision", "other-snapshot"),),
+    candidate = ClaimCandidate.from_manifest(
+        manifest, statement="1분기 실적 가이던스가 상향 조정됨"
     )
-    bad_record = ClaimRecord(
-        manifest=manifest,
-        claim=bad_candidate,
-        created_at=datetime(2026, 7, 25, 8, 1, tzinfo=timezone.utc),
+    record = ClaimRecord.for_manifest(
+        manifest,
+        candidate,
+        created_at=datetime(2026, 7, 25, 8, 30, tzinfo=timezone.utc),
     )
 
+    claim_sink = tmp_path / "build" / "llm" / "trace" / "claim-ledger.jsonl"
+    ClaimLedger((record,)).append_to_jsonl_file(claim_sink)
+
+    loaded = ClaimLedger.from_jsonl_file(claim_sink)
+    assert len(loaded.records) == 1
+    assert loaded.records[0].claim.statement == record.claim.statement
+    assert loaded.records[0].manifest.source_revision_id == manifest.source_revision_id
+
+
+def test_claim_ledger_replay_rejects_invalid_binding_entry(tmp_path: Path) -> None:
+    policy = PolicySnapshot.approved(source=EvidenceSource.DART, route_id="dart-api")
+    manifest = SourceManifestEntry.from_evidence(_dart_evidence(), policy)
+    invalid_payload = {
+        "created_at": "2026-07-25T09:00:00+00:00",
+        "manifest": {
+            "source_revision_id": manifest.source_revision_id,
+            "canonical_event_id": manifest.canonical_event_id,
+            "policy_snapshot_id": manifest.policy_snapshot_id,
+            "content_fingerprint": manifest.content_fingerprint,
+        },
+        "claim": {
+            "statement": "bad binding line",
+            "source_policy_bindings": [["other-revision", "other-snapshot"]],
+        },
+    }
+    path = tmp_path / "build" / "llm" / "trace" / "claim-ledger.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        dumps(
+            {
+                "created_at": "2026-07-25T08:00:00+00:00",
+                "manifest": {
+                    "source_revision_id": "other-revision",
+                    "canonical_event_id": "other-event",
+                    "policy_snapshot_id": "other-snapshot",
+                    "content_fingerprint": "hash",
+                },
+                "claim": {
+                    "statement": "invalid",
+                    "source_policy_bindings": [["other-revision", "other-snapshot"]],
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    path.write_text(path.read_text(encoding="utf-8") + dumps(invalid_payload) + "\n", encoding="utf-8")
+
     with pytest.raises(ValueError, match="binding"):
-        ClaimLedger((bad_record,))
+        ClaimLedger.from_jsonl_file(path)

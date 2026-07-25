@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from hashlib import sha256
 from json import dumps, loads
 from datetime import datetime
+from pathlib import Path
 
 from .evidence import EvidenceRecord, EvidenceSource, VerificationStatus
 
@@ -178,10 +180,38 @@ class ClaimLedger:
         return ClaimLedger(self.records + (record,))
 
     def to_jsonl(self) -> str:
-        return "\n".join(dumps(record.to_dict(), sort_keys=True, separators=(",", ":")) for record in self.records)
+        return "\n".join(
+            dumps(record.to_dict(), sort_keys=True, separators=(",", ":"))
+            for record in self.records
+        )
+
+    def append_to_jsonl_file(self, path: Path) -> None:
+        payload = self.to_jsonl()
+        if not payload:
+            return
+
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = payload.splitlines()
+        existing = path.exists() and path.stat().st_size > 0
+
+        with path.open("a", encoding="utf-8") as stream:
+            if existing:
+                stream.write("\n")
+            stream.write("\n".join(lines))
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
     @classmethod
     def from_jsonl(cls, text: str) -> "ClaimLedger":
         if not text:
             return cls()
         return cls(tuple(ClaimRecord.from_dict(loads(line)) for line in text.splitlines() if line.strip()))
+
+    @classmethod
+    def from_jsonl_file(cls, path: Path) -> "ClaimLedger":
+        path = Path(path)
+        if not path.exists() or path.stat().st_size == 0:
+            return cls()
+        return cls.from_jsonl(path.read_text(encoding="utf-8"))
