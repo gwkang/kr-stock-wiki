@@ -4,9 +4,9 @@
 
 ## Active state
 
-- **Active contract:** [LLM Wiki specification remediation](contracts/llm-wiki-specification-remediation.md)
-- **Status:** `in-progress`; documentation/governance only. LLM runtime remains unimplemented.
-- **Baseline / rollback:** `b5416423ddb061a1442bd315f3557659dc335a9f`
+- **Active contract:** [LLM Wiki DART tracer bullet](contracts/llm-wiki-dart-tracer-bullet.md)
+- **Status:** `in-progress`; source manifest/claim-domain implementation only. LLM runtime remains unimplemented.
+- **Baseline / rollback:** `90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800`
 - **Related paused contract:** [KIS primary price-source migration](contracts/kis-primary-price-source.md) remains `paused-for-harness-bootstrap`.
 - **Latest run:** [2026-07-23 harness bootstrap](runs/2026-07-23-harness-bootstrap.md)
 
