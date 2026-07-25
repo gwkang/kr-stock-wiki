@@ -10,6 +10,12 @@ confidence: high
 ---
 # 변경 이력
 
+## 2026-07-25 — LLM Wiki 기획·기술문서 독립 리뷰 공개
+
+- exact SHA `bc897c9` 기준 제품·기술·운영 독립 리뷰를 기록
+- 구현 시작 전 해결할 High/Medium 계약 지적과 사용자 결정 항목을 분리
+- [[LLM-Wiki-Document-Review]]에서 전체 리뷰와 다음 단계를 확인
+
 ## 2026-07-25 — LLM Wiki 기술 설계 문서 공개
 
 - 현재 구현 기준선과 목표 LLM Wiki 아키텍처를 분리해 기록
