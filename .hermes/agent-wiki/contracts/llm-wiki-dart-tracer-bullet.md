@@ -11,6 +11,7 @@ Baseline / rollback SHA: 90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800
 - Admit official DART evidence only when an approved DART policy snapshot is supplied.
 - Preserve source ID, source revision ID, event ID, retrieval time, fingerprint, and exact policy snapshot binding without storing raw payload/text.
 - Reject unapproved sources or mismatched policy/source bindings.
+- Persist source+claim ties into an append-only, verifiable `ClaimLedger` payload for replay/review tracing.
 - Prove one realistic path with the existing DART fixture/collector shape through focused tests.
 
 ## Must preserve
@@ -34,4 +35,4 @@ Baseline / rollback SHA: 90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800
 4. Focused tests, the project full test suite, Wiki lint, and diff check pass.
 5. A stable commit is independently reviewed at its exact SHA before push.
 
-Current next action: write the failing DART tracer-bullet test.
+Current next action: wire `ClaimLedger` to durable append-only sink and run one full E2E tracer path smoke.

@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from kr_stock_wiki.evidence import EvidenceRecord, EvidenceSource, VerificationStatus
-from kr_stock_wiki.llm_wiki import ClaimCandidate, PolicySnapshot, SourceManifestEntry
+from kr_stock_wiki.llm_wiki import ClaimCandidate, ClaimLedger, ClaimRecord, PolicySnapshot, SourceManifestEntry
 
 
 def _dart_evidence() -> EvidenceRecord:
@@ -90,3 +90,40 @@ def test_claim_candidate_requires_non_empty_statement():
 
     with pytest.raises(ValueError, match="claim statement"):
         ClaimCandidate.from_manifest(manifest, statement="   ")
+
+
+def test_claim_ledger_roundtrips_jsonl_payload():
+    policy = PolicySnapshot.approved(source=EvidenceSource.DART, route_id="dart-api")
+    manifest = SourceManifestEntry.from_evidence(_dart_evidence(), policy)
+    candidate = ClaimCandidate.from_manifest(
+        manifest, statement="장중 이전 공지에서 실적 가이던스 개선 언급"
+    )
+    record = ClaimRecord.for_manifest(
+        manifest,
+        candidate,
+        created_at=datetime(2026, 7, 25, 8, 0, tzinfo=timezone.utc),
+    )
+    ledger = ClaimLedger((record,)).to_jsonl()
+
+    loaded = ClaimLedger.from_jsonl(ledger)
+    assert len(loaded.records) == 1
+    assert loaded.records[0].claim.statement == candidate.statement
+    assert loaded.records[0].manifest.source_revision_id == manifest.source_revision_id
+    assert not hasattr(loaded.records[0].manifest, "raw")
+
+
+def test_claim_ledger_rejects_manifest_binding_mismatch():
+    policy = PolicySnapshot.approved(source=EvidenceSource.DART, route_id="dart-api")
+    manifest = SourceManifestEntry.from_evidence(_dart_evidence(), policy)
+    bad_candidate = ClaimCandidate(
+        statement="일부 부정확한 주장",
+        source_policy_bindings=(("other-revision", "other-snapshot"),),
+    )
+    bad_record = ClaimRecord(
+        manifest=manifest,
+        claim=bad_candidate,
+        created_at=datetime(2026, 7, 25, 8, 1, tzinfo=timezone.utc),
+    )
+
+    with pytest.raises(ValueError, match="binding"):
+        ClaimLedger((bad_record,))
