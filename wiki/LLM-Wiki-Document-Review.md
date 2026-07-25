@@ -5,7 +5,7 @@ updated: 2026-07-25
 type: policy
 tags: [methodology, policy]
 sources: [https://github.com/gwkang/kr-stock-wiki/commit/8ab8b26]
-as_of: 2026-07-25T15:22:58+09:00
+as_of: 2026-07-25T15:29:19+09:00
 confidence: high
 ---
 # LLM Wiki 기획·기술문서 독립 리뷰
@@ -137,9 +137,8 @@ case-sensitive 환경에서 `Log.md`를 추가하면 기존 `log.md`와 별개 �
 ## 다음 단계
 
 1. 사용자 결정이 필요한 H1, H5, H6 및 시장 범위를 확인한다.
-2. 사용자 결정이 필요 없는 H2~H4, H7, M1~M7을 기획·기술문서에 반영한다.
-3. 새 LLM Wiki engineering contract를 만든다.
-4. 수정된 exact SHA를 다시 독립 리뷰한다.
-5. Critical/High가 0인 상태에서만 구현을 시작한다.
+2. 사용자 결정이 필요 없는 H2~H4, H7, M1~M7은 기획·기술문서와 운영 런 로그로 반영 상태를 정리한다.
+3. 신규 구현 트레이서 계약(`llm-wiki-implementation-tracer.md`)을 등록해 H1 승인 수령 즉시 1차 tracer bullet을 시작할 준비를 마쳤다.
+4. 수정된 exact SHA를 다시 독립 리뷰하고, Critical/High가 0인 상태에서만 구현을 시작한다.
 
 관련 문서: [[Home]], [[LLM-Wiki-Product-Spec]], [[LLM-Wiki-Technical-Design]], [[News-Source-Candidates]], [[log]].
