@@ -5,10 +5,10 @@
 ## Active state
 
 - **Active contract:** [LLM Wiki Specification Remediation](contracts/llm-wiki-specification-remediation.md)
-- **Status:** `in-progress`; 독립 리뷰 2차 반영 확인 후 H1 사용자 승인 미결정 상태로 다음 단계 대기.
+- **Status:** `blocked-by-h1-approval`; 구현 진입은 publisher/route 승인 증빙 및 공식 권한 URL 수신 전 보류.
 - **Baseline / rollback:** `b5416423ddb061a1442bd315f3557659dc335a9f`
 - **Related paused contract:** [KIS primary price-source migration](contracts/kis-primary-price-source.md) remains `paused-for-harness-bootstrap`.
-- **Latest run:** [2026-07-25 LLM Wiki implementation tracer readiness update](runs/2026-07-25-llm-wiki-implementation-tracer-update.md)
+- **Latest run:** [2026-07-25 LLM Wiki H1 approval blockage heartbeat](runs/2026-07-25-llm-wiki-h1-blocked-heartbeat.md)
 
 ## Navigation
 
