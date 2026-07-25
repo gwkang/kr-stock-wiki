@@ -7,6 +7,7 @@ import pytest
 
 from kr_stock_wiki.evidence import EvidenceRecord, EvidenceSource, VerificationStatus
 from kr_stock_wiki.llm_wiki import ClaimCandidate, ClaimLedger, ClaimRecord, PolicySnapshot, SourceManifestEntry
+from kr_stock_wiki.collectors.dart import DartClient
 
 
 def _dart_evidence() -> EvidenceRecord:
@@ -177,3 +178,79 @@ def test_claim_ledger_replay_rejects_invalid_binding_entry(tmp_path: Path) -> No
 
     with pytest.raises(ValueError, match="binding"):
         ClaimLedger.from_jsonl_file(path)
+
+
+
+def test_e2e_replay_smoke_from_collector_shape(tmp_path: Path) -> None:
+    collected_at = datetime(2026, 7, 18, 6, 55, tzinfo=ZoneInfo("Asia/Seoul"))
+    payload = dumps(
+        {
+            "status": "000",
+            "message": "normal",
+            "total_page": 1,
+            "page_no": 1,
+            "list": [
+                {
+                    "corp_cls": "Y",
+                    "corp_name": "테크놀로지그룹",
+                    "corp_code": "00126380",
+                    "stock_code": "005930",
+                    "report_nm": "주요사항보고서",
+                    "rcept_no": "20260718000121",
+                    "flr_nm": "기반",
+                    "rcept_dt": "20260718",
+                    "rm": "",
+                },
+                {
+                    "corp_cls": "Y",
+                    "corp_name": "테크놀로지그룹",
+                    "corp_code": "00126380",
+                    "stock_code": "005380",
+                    "report_nm": "[첨부정정] 반기보고서",
+                    "rcept_no": "20260718000122",
+                    "flr_nm": "기반",
+                    "rcept_dt": "20260718",
+                    "rm": "정",
+                },
+            ],
+        }
+    ).encode()
+
+    def transport(_url: str, _timeout: float) -> bytes:
+        return payload
+
+    records = DartClient(
+        api_key="k" * 40,
+        transport=transport,
+        clock=lambda: collected_at,
+    ).search(collected_at.date(), collected_at.date(), corp_code="00126380")
+
+    policy = PolicySnapshot.approved(source=EvidenceSource.DART, route_id="dart-api")
+    ledger = ClaimLedger()
+    for record in records:
+        manifest = SourceManifestEntry.from_evidence(record, policy)
+        candidate = ClaimCandidate.from_manifest(
+            manifest,
+            statement=f"공시 이벤트: {record.evidence_id}",
+        )
+        ledger = ledger.append(
+            ClaimRecord.for_manifest(
+                manifest,
+                candidate,
+                created_at=record.fetched_at,
+            )
+        )
+
+    ledger_path = tmp_path / "build" / "llm" / "trace" / "claim-ledger-smoke.jsonl"
+    ledger.append_to_jsonl_file(ledger_path)
+
+    replayed = ClaimLedger.from_jsonl_file(ledger_path)
+    assert len(replayed.records) == 2
+    assert {entry.manifest.source_revision_id for entry in replayed.records} == {
+        "dart:20260718000121",
+        "dart:20260718000122",
+    }
+    assert {entry.claim.statement for entry in replayed.records} == {
+        "공시 이벤트: dart:20260718000121",
+        "공시 이벤트: dart:20260718000122",
+    }

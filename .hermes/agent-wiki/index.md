@@ -8,7 +8,7 @@
 - **Status:** `in-progress`; claim ledger append-replay sink implemented; waiting user direction on next tracer.
 - **Baseline / rollback:** `90d4e6dbb24d6b7bd04297731b2cc5fe68fdd800`
 - **Related paused contract:** [KIS primary price-source migration](contracts/kis-primary-price-source.md) remains `paused-for-harness-bootstrap`.
-- **Latest run:** [2026-07-25 Dart tracer-ledger smoke](runs/2026-07-25-dart-tracer-ledger-smoke.md)
+- **Latest run:** [2026-07-25 Dart tracer-ledger E2E smoke](runs/2026-07-25-dart-tracer-ledger-smoke-e2e.md)
 
 ## Navigation
 
