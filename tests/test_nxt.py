@@ -230,6 +230,22 @@ def test_nxt_accepts_stable_cumulative_prefix_pages_and_rejects_conflicts():
         )
 
 
+def test_nxt_daily_quotes_allows_date_only_set_time_when_no_records():
+    client = NxtClient(
+        transport=lambda _url, _body, _timeout: json.dumps(
+            {
+                "page": 1,
+                "total": 1,
+                "records": 0,
+                "setTime": "2026-07-16",
+                "brdinfoTimeList": [],
+            }
+        ).encode()
+    )
+    records = client.daily_quotes(date(2026, 7, 16))
+    assert records == []
+
+
 def test_nxt_rejects_incomplete_quote_pagination_and_stale_reference_time():
     import pytest
 

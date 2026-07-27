@@ -233,12 +233,17 @@ class NxtClient:
             set_time = payload.get("setTime")
             if not isinstance(set_time, str) or not set_time:
                 raise NxtResponseError("NXT response is missing setTime")
-            try:
-                parsed_set_time = datetime.strptime(set_time, "%Y-%m-%d %H:%M").replace(
-                    tzinfo=_KST
-                )
-            except ValueError as error:
-                raise NxtResponseError("NXT response has invalid setTime") from error
+            set_time = set_time.strip()
+            for parse_format in ("%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
+                try:
+                    parsed_set_time = datetime.strptime(set_time, parse_format).replace(
+                        tzinfo=_KST
+                    )
+                    break
+                except ValueError:
+                    parsed_set_time = None
+            if parsed_set_time is None:
+                raise NxtResponseError("NXT response has invalid setTime")
             if parsed_set_time.date() != business_date:
                 raise NxtResponseError("NXT setTime business date mismatch")
             if source_as_of is None:
